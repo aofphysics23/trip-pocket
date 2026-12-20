@@ -497,6 +497,18 @@ function migrateOld(){
   S.bills.forEach((b,i)=>{const{id:bid,...r}=b;L[`trips/${id}/bills/${bid}`]={...r,t:i}});
   ls.set(LK,JSON.stringify(L));
 }
+function importGroup(){
+  const m=location.hash.match(/^#group-([A-Za-z0-9_-]+)$/);if(!m)return;
+  history.replaceState(null,'',location.pathname);
+  try{
+    const b=atob(m[1].replace(/-/g,'+').replace(/_/g,'/'));
+    const g=JSON.parse(new TextDecoder().decode(Uint8Array.from(b,c=>c.charCodeAt(0))));
+    const list=g.filter(x=>Array.isArray(x)&&typeof x[0]==='string'&&x[0].trim()).slice(0,50).map(([n,pp])=>({name:n.trim().slice(0,40),pp:String(pp||'').replace(/\D/g,'').slice(0,13)}));
+    if(!list.length)return;
+    ls.set(GK,JSON.stringify(list));
+    setTimeout(()=>{toast(`ได้รายชื่อเพื่อน ${list.length} คนแล้ว ทริปใหม่จะใส่ให้อัตโนมัติ`);if(!$('ftrip').hidden)showNewTrip(!trips.length)},300);
+  }catch(e){toast('ลิงก์รายชื่อเพื่อนไม่ถูกต้อง')}
+}
 function joinFromHash(){
   const m=location.hash.match(/^#trip-([a-z0-9]{8,40})$/);if(!m||mode!=='online')return false;
   history.replaceState(null,'',location.pathname);
@@ -534,6 +546,7 @@ function start(){
   });
 }
 if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+importGroup();
 render();renderTrips();
 (async()=>{
   const cfg=window.FIREBASE_CONFIG;
