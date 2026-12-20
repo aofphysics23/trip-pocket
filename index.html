@@ -19,6 +19,7 @@
 :root{color-scheme:light dark;--bg:light-dark(#fff,#120d0b);--ink:light-dark(#111,#f4efec);--mute:light-dark(#5c5c5c,#b4aaa5);--red:light-dark(#ff4a1c,#ff5a2e);--onred:#fff;--line:light-dark(#e4e0dd,#33281f);--card:light-dark(#f6f4f2,#1d1613);--paid:light-dark(#1b7a3d,#5fd18b)}
 :root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
 *{box-sizing:border-box;min-width:0}
+[hidden]{display:none!important}
 html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:16px/1.55 "Instrument Sans","IBM Plex Sans Thai",system-ui,sans-serif;overflow-x:clip}
 .band{padding-block:clamp(24px,4vw,56px);padding-left:max(5vw,16px,env(safe-area-inset-left,0px));padding-right:max(5vw,16px,env(safe-area-inset-right,0px))}
@@ -123,7 +124,7 @@ textarea#out{position:absolute;left:-9999px}
       <form class="newtrip" id="ftrip" hidden>
         <strong id="tlabel">ตั้งชื่อทริปหรือมื้อนี้</strong>
         <input type="text" id="tname" placeholder="เช่น ทริปเขาใหญ่, หมูกระทะวันศุกร์" autocomplete="off">
-        <label id="tcopyl"><input type="checkbox" id="tcopy" checked> ใช้รายชื่อเพื่อนจากทริปนี้</label>
+        <label id="tcopyl"><input type="checkbox" id="tcopy" checked> <span id="tcopyt">ใส่เพื่อนกลุ่มประจำ</span></label>
         <div class="row"><button class="pri" type="submit">สร้างทริป</button><button type="button" class="ghost" id="tcancel" style="color:#555">ยกเลิก</button></div>
       </form>
       <div class="status" id="status"><i></i><span>กำลังเริ่ม…</span></div>
@@ -144,6 +145,8 @@ textarea#out{position:absolute;left:-9999px}
           <button class="pri" type="submit">เพิ่ม</button>
         </form>
         <div class="chips" id="members"></div>
+        <div class="row" style="margin-top:10px"><button type="button" class="ghost" id="gsave" style="padding-inline:0">บันทึกเป็นกลุ่มเพื่อนประจำ</button></div>
+        <p class="note" id="gnote"></p>
       </section>
 
       <section>
@@ -201,7 +204,7 @@ const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&
 const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
 const rid=()=>{const a=new Uint8Array(12);crypto.getRandomValues(a);return [...a].map(x=>'abcdefghijklmnopqrstuvwxyz0123456789'[x%36]).join('')};
 const baht=s=>(s/100).toLocaleString('th-TH',{minimumFractionDigits:s%100?2:0,maximumFractionDigits:2});
-const LK='billsplit-v2-local',TK='billsplit-trip',MK='harbill-mytrips';
+const GK='harbill-group',LK='billsplit-v2-local',TK='billsplit-trip',MK='harbill-mytrips';
 const ls={get(k){try{return localStorage.getItem(k)}catch(e){return null}},set(k,v){try{localStorage.setItem(k,v)}catch(e){}}};
 
 /* ---------- storage: shared db online, this browser as fallback ---------- */
@@ -303,8 +306,16 @@ function renderTrips(){
   $('trip').disabled=!trips.length;$('tdel').hidden=!tid;$('tinv').hidden=!tid||mode!=='online';
   if(tripsReady&&!trips.length&&mode!=='wait')showNewTrip(true);
 }
+function group(){try{return JSON.parse(ls.get(GK))||[]}catch(e){return[]}}
+function groupNote(){
+  const g=group(),same=g.length&&g.length===M.length&&g.every((x,i)=>x.name===M[i]?.name&&(x.pp||'')===(M[i]?.pp||''));
+  $('gsave').hidden=!M.length||same;
+  $('gnote').textContent=g.length?(same?'นี่คือกลุ่มเพื่อนประจำ ทริปใหม่จะใส่ชื่อเหล่านี้ให้อัตโนมัติ':`กลุ่มประจำตอนนี้: ${g.map(x=>x.name).join(', ')}`):(M.length?'กดบันทึก แล้วทริปใหม่จะใส่รายชื่อนี้ให้อัตโนมัติ ไม่ต้องกรอกซ้ำ':'');
+}
 function showNewTrip(first){
-  $('ftrip').hidden=false;$('tcancel').hidden=!!first;$('tcopyl').hidden=!M.length;
+  const g=group(),src=g.length?g:M;
+  $('ftrip').hidden=false;$('tcancel').hidden=!!first;$('tcopyl').hidden=!src.length;
+  $('tcopyt').textContent=g.length?`ใส่เพื่อนกลุ่มประจำ (${g.map(x=>x.name).join(', ')})`:'ใช้รายชื่อเพื่อนจากทริปนี้';
   $('tlabel').textContent=first?'เริ่มเลย ตั้งชื่อทริปหรือมื้อแรก':'ตั้งชื่อทริปหรือมื้อใหม่';
 }
 
@@ -342,6 +353,7 @@ function render(){
     const done=D.has(t.k),to=M.find(m=>m.id===t.to);
     return `<div class="t${done?' done':''}"><div>${esc(nm(t.from))} โอนให้ <strong>${esc(nm(t.to))}</strong></div><div class="num">฿${baht(t.amt)}</div><div class="row"><button data-done="${esc(t.k)}">${done?'ยังไม่โอน':'โอนแล้ว'}</button>${to?.pp?`<button data-qr="${esc(t.k)}">QR พร้อมเพย์</button>`:''}</div><div data-qrbox="${esc(t.k)}"></div></div>`;
   }).join(''):`<p>${B.length?'ทุกคนเคลียร์กันครบแล้ว ไม่มีใครติดใคร':'เพิ่มรายการแล้วสรุปจะขึ้นตรงนี้'}</p>`;
+  groupNote();
   document.querySelectorAll('main button, main input, main select').forEach(e=>{if(e.id!=='bcancel')e.disabled=readonly||!tid});
 }
 
@@ -370,11 +382,15 @@ $('tinv').addEventListener('click',async()=>{
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('คัดลอกลิงก์ทริปแล้ว ส่งเข้ากลุ่มได้เลย')}catch(e){const o=$('out');o.value=text;o.select();document.execCommand('copy');toast('คัดลอกลิงก์ทริปแล้ว ส่งเข้ากลุ่มได้เลย')}
 });
+$('gsave').addEventListener('click',()=>{
+  ls.set(GK,JSON.stringify(M.map(m=>({name:m.name,pp:m.pp||''}))));
+  toast(`บันทึกกลุ่มประจำ ${M.length} คนแล้ว`);render();
+});
 $('tcancel').addEventListener('click',()=>$('ftrip').hidden=true);
 $('ftrip').addEventListener('submit',async e=>{
   e.preventDefault();
   const name=$('tname').value.trim();if(!name)return $('tname').focus();
-  const id=mode==='online'?rid():uid(),copy=$('tcopy').checked&&!$('tcopyl').hidden?M.slice():[];
+  const g=group(),id=mode==='online'?rid():uid(),copy=$('tcopy').checked&&!$('tcopyl').hidden?(g.length?g.map((x,i)=>({...x,id:uid()+i,t:Date.now()+i})):M.slice()):[];
   const ok=await go(async()=>{
     await put(`trips/${id}`,{name,t:Date.now()});
     for(const m of copy)await put(`trips/${id}/members/${m.id}`,{name:m.name,pp:m.pp||'',t:m.t||Date.now()});
