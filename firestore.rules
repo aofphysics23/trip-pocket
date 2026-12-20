@@ -1,0 +1,15 @@
+rules_version = '2';
+service cloud.firestore {
+  match /databases/{database}/documents {
+    // Each trip is reachable only by its secret id (from the invite link).
+    // Nobody can list all trips.
+    match /trips/{tripId} {
+      allow get, create, update, delete: if tripId.size() >= 8;
+      match /{part}/{docId} {
+        allow read, delete: if part in ['members', 'bills', 'done'];
+        allow create, update: if part in ['members', 'bills', 'done']
+          && request.resource.data.size() <= 12;
+      }
+    }
+  }
+}
