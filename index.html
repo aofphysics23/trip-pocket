@@ -145,7 +145,6 @@ textarea#out{position:absolute;left:-9999px}
           <button class="pri" type="submit">เพิ่ม</button>
         </form>
         <div class="chips" id="members"></div>
-        <div class="row" style="margin-top:10px"><button type="button" class="ghost" id="gsave" style="padding-inline:0">บันทึกเป็นกลุ่มเพื่อนประจำ</button></div>
         <p class="note" id="gnote"></p>
       </section>
 
@@ -308,14 +307,16 @@ function renderTrips(){
 }
 function group(){try{return JSON.parse(ls.get(GK))||[]}catch(e){return[]}}
 function groupNote(){
-  const g=group(),same=g.length&&g.length===M.length&&g.every((x,i)=>x.name===M[i]?.name&&(x.pp||'')===(M[i]?.pp||''));
-  $('gsave').hidden=!M.length||same;
-  $('gnote').textContent=g.length?(same?'นี่คือกลุ่มเพื่อนประจำ ทริปใหม่จะใส่ชื่อเหล่านี้ให้อัตโนมัติ':`กลุ่มประจำตอนนี้: ${g.map(x=>x.name).join(', ')}`):(M.length?'กดบันทึก แล้วทริปใหม่จะใส่รายชื่อนี้ให้อัตโนมัติ ไม่ต้องกรอกซ้ำ':'');
+  if(M.length&&ready.m){
+    const g=group(),cur=M.map(m=>({name:m.name,pp:m.pp||''}));
+    if(JSON.stringify(g)!==JSON.stringify(cur))ls.set(GK,JSON.stringify(cur));
+  }
+  $('gnote').textContent=M.length?'รายชื่อล่าสุดนี้จะถูกใส่ให้อัตโนมัติตอนสร้างทริปใหม่':'';
 }
 function showNewTrip(first){
   const g=group(),src=g.length?g:M;
   $('ftrip').hidden=false;$('tcancel').hidden=!!first;$('tcopyl').hidden=!src.length;
-  $('tcopyt').textContent=g.length?`ใส่เพื่อนกลุ่มประจำ (${g.map(x=>x.name).join(', ')})`:'ใช้รายชื่อเพื่อนจากทริปนี้';
+  $('tcopyt').textContent=g.length?`ใส่เพื่อนชุดล่าสุด (${g.map(x=>x.name).join(', ')})`:'ใช้รายชื่อเพื่อนจากทริปนี้';
   $('tlabel').textContent=first?'เริ่มเลย ตั้งชื่อทริปหรือมื้อแรก':'ตั้งชื่อทริปหรือมื้อใหม่';
 }
 
@@ -381,10 +382,6 @@ $('tinv').addEventListener('click',async()=>{
   if(window.Android?.share){Android.share(text);return}
   if(navigator.share){try{await navigator.share({text});return}catch(e){if(e.name==='AbortError')return}}
   try{await navigator.clipboard.writeText(text);toast('คัดลอกลิงก์ทริปแล้ว ส่งเข้ากลุ่มได้เลย')}catch(e){const o=$('out');o.value=text;o.select();document.execCommand('copy');toast('คัดลอกลิงก์ทริปแล้ว ส่งเข้ากลุ่มได้เลย')}
-});
-$('gsave').addEventListener('click',()=>{
-  ls.set(GK,JSON.stringify(M.map(m=>({name:m.name,pp:m.pp||''}))));
-  toast(`บันทึกกลุ่มประจำ ${M.length} คนแล้ว`);render();
 });
 $('tcancel').addEventListener('click',()=>$('ftrip').hidden=true);
 $('ftrip').addEventListener('submit',async e=>{
