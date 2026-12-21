@@ -317,7 +317,7 @@ function showNewTrip(first){
   const g=group(),src=g.length?g:M;
   $('ftrip').hidden=false;$('tcancel').hidden=!!first;$('tcopyl').hidden=!src.length;
   $('tcopyt').textContent=g.length?`ใส่เพื่อนชุดล่าสุด (${g.map(x=>x.name).join(', ')})`:'ใช้รายชื่อเพื่อนจากทริปนี้';
-  $('tlabel').textContent=first?'เริ่มเลย ตั้งชื่อทริปหรือมื้อแรก':'ตั้งชื่อทริปหรือมื้อใหม่';
+  $('tlabel').textContent=first?'เริ่มเลย ตั้งชื่อทริปหรือมื้อแรก (ถ้าเพื่อนชวนมา ให้กดลิงก์ชวนในแชทแทน)':'ตั้งชื่อทริปหรือมื้อใหม่';
 }
 
 /* ---------- render ---------- */
@@ -545,7 +545,11 @@ function start(){
     renderTrips();
   });
 }
-if('serviceWorker' in navigator&&location.protocol.startsWith('http'))navigator.serviceWorker.register('sw.js').catch(()=>{});
+if('serviceWorker' in navigator&&location.protocol.startsWith('http')){
+  const had=!!navigator.serviceWorker.controller;let reloaded=false;
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(had&&!reloaded){reloaded=true;location.reload()}});
+  navigator.serviceWorker.register('sw.js',{updateViaCache:'none'}).then(r=>r.update()).catch(()=>{});
+}
 importGroup();
 render();renderTrips();
 (async()=>{
